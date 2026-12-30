@@ -6,7 +6,9 @@ Portail où chaque prestataire gère son entreprise : profil, services, packs, g
 
 Le fichier `render.yaml` décrit tout : le site, la base PostgreSQL 16 et le disque des photos, à Francfort. Ce sont des services payants, facturés par Render.
 
-1. Dans Render : **New > Blueprint**, puis choisir ce dépôt.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/chaabaniabdelilah1-sketch/mounasabati-portail)
+
+1. Cliquer sur le bouton ci-dessus et se connecter à Render. Si le dépôt devient privé : **New > Blueprint**, puis choisir ce dépôt.
 2. Render demande deux valeurs : `ADMIN_EMAIL` et `ADMIN_PASSWORD` (12 caractères au moins). C'est le premier compte de l'équipe, créé au démarrage. Changer ensuite `ADMIN_PASSWORD` dans Render ne change pas le mot de passe du compte.
 3. Quand le site est prêt, ouvrir son adresse `https://….onrender.com/connexion` et se connecter avec ce compte.
 4. Dans Shopify : **Boutique en ligne > Thèmes > Personnaliser > Paramètres du thème > Mounasabati**, coller l'adresse dans « Adresse de l'espace prestataire ». Les boutons d'inscription ouvrent alors l'espace, et les prestataires actifs s'affichent dans la boutique.
