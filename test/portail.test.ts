@@ -211,6 +211,8 @@ test('quote request from the public page to acceptance', async () => {
   assert.ok(mails.some((m) => m.to === 'a@test.ma' && m.subject.includes('nouvelle demande')));
   assert.equal((await guest.ok('GET', `/public/inquiries/${token}`)).inquiry.quote_amount, 18500);
   await guest.ok('POST', `/public/inquiries/${token}/reply`, { decision: 'accept', body: 'Parfait, merci.' });
+  assert.deepEqual((await a.ok('GET', '/availability')).items.filter((d: any) => d.day === soon).map((d: any) => [d.status, d.note]), [['booked', `${ask.event_type} : Client Test`]]);
+  assert.equal((await b.ok('GET', '/availability')).items.length, 0);
   assert.equal((await guest.send('POST', `/public/inquiries/${token}/reply`, { decision: 'decline' })).status, 409);
   assert.equal((await a.ok('GET', '/me')).counts.messages, 1);
   const full = await a.ok('GET', `/inquiries/${id}`);

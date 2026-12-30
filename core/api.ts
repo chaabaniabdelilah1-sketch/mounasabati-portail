@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATEGORIES, DAYS, DOCUMENT_KINDS, INQUIRY_STATUS, LOCALES, PLANS, PRICE_TYPES, PROMO_CODE, STAT_KINDS, VERIFICATION, type Pack, type PlanId, type Provider, type Repo, type Scope, type Service, type Subscription, type User } from './schema.ts';
+import { CATEGORIES, DAYS, DOCUMENT_KINDS, INQUIRY_STATUS, LOCALES, PLANS, PRICE_TYPES, PROMO_CODE, STAT_KINDS, VERIFICATION, type Inquiry, type Pack, type PlanId, type Provider, type Repo, type Scope, type Service, type Subscription, type User } from './schema.ts';
 import { addDays, addMonth, completion, dayOf, isLive, slugify } from './util.ts';
 
 export class ApiError extends Error {
@@ -95,6 +95,10 @@ async function checkFiles(c: Call, ...refs: string[]) {
 /** Emails the provider when the preference is on. */
 async function alertProvider(c: Pick<Call, 'ctx'>, p: Provider, pref: string, subject: string, body: string) {
   if (p.email && p.prefs[pref] !== false) await c.ctx.mail(p.email, subject, body);
+}
+/** The date of an accepted request becomes a booked day in the calendar, unless the provider already marked it. */
+async function book(db: Repo, i: Inquiry) {
+  if (i.event_date && !(await db.find('availability', { provider_id: i.provider_id, day: i.event_date }))) await db.insert('availability', { provider_id: i.provider_id, day: i.event_date, status: 'booked', note: `${i.event_type} : ${i.customer_name}` });
 }
 
 // --- accounts ---
@@ -199,6 +203,7 @@ on('public', 'POST /public/inquiries/:token/reply', async (c) => {
   if (b.decision) {
     if (i.status !== 'quote_sent') throw new ApiError(409, 'state', 'Ce devis n’attend plus de réponse.');
     await c.db.update('inquiries', i.id, { status: b.decision === 'accept' ? 'accepted' : 'rejected', updated_at: c.stamp });
+    if (b.decision === 'accept') await book(c.db, i);
     await notify(c, p.id, b.decision === 'accept' ? 'quote_accepted' : 'quote_declined', { name: i.customer_name }, `demandes:${i.id}`);
   }
   if (b.body) {
@@ -368,8 +373,7 @@ on('provider', 'PATCH /inquiries/:id', async (c) => {
   const old = or404(await c.db.find('inquiries', { id: c.p.id }));
   if (status === 'quote_sent' && old.quote_amount === null) throw new ApiError(422, 'quote', 'Envoyez d’abord un devis.');
   const inquiry = await c.db.update('inquiries', old.id, { status, updated_at: c.stamp });
-  // An accepted date is marked as booked in the calendar.
-  if (status === 'accepted' && old.event_date && !(await c.db.find('availability', { day: old.event_date }))) await c.db.insert('availability', { day: old.event_date, status: 'booked', note: `${old.event_type} : ${old.customer_name}` });
+  if (status === 'accepted') await book(c.db, old);
   await log(c, 'status', { name: old.customer_name });
   return { inquiry };
 });
