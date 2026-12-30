@@ -1,20 +1,11 @@
-// Runs the real server on a real PostgreSQL database. TEST_DATABASE_URL must point to a database made for tests: it is emptied.
+// The whole journey, on Shopify's hosting (default) or on the Node server (HOST=node).
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { firstAdmin } from '../server/admin.ts';
-import { createApp, hashPassword } from '../server/app.ts';
-import { migrate, openPool, Work } from '../server/db.ts';
+import { hashPassword } from '../server/passwords.ts';
 import { addDays, addMonth, dayOf, waNumber } from '../core/util.ts';
 
-const url = process.env.TEST_DATABASE_URL ?? 'postgres://mn_test:mn_test@127.0.0.1:5432/mn_test';
-if (!/test/.test(new URL(url).pathname)) throw new Error('TEST_DATABASE_URL must name a test database.');
-const pool = openPool(url), schema = new URL('../server/schema.sql', import.meta.url).pathname;
-const mails: { to: string; subject: string; text: string }[] = [];
-let base = '', server: ReturnType<typeof createApp>;
+const host = process.env.HOST === 'node' ? await (await import('./host-node.ts')).start() : await (await import('./host-shopify.ts')).start();
+const { base, mails, admins } = host;
 
 class Browser {
   cookie = '';
@@ -33,23 +24,11 @@ const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA
 const signup = (business: string, email: string, extra = {}) => ({ business, name: 'Test', email, password: 'motdepasse1', phone: '0612345678', category: 'Décoration et fleurs', city: 'Tanger', plan: 'starter', terms: true, ...extra });
 const service = (title: string, extra = {}) => ({ title, category: 'Décoration et fleurs', description: 'Une description assez longue pour être envoyée.', price: 1500, price_type: 'from', ...extra });
 const soon = addDays(dayOf(new Date()), 40);
-const admins = async <T>(run: (db: ReturnType<Work['repo']>) => Promise<T>) => { const w = new Work(pool, true); const r = await run(w.repo('system')); await w.end(true); return r; };
-
 before(async () => {
-  await pool.query('drop schema public cascade; create schema public');
-  await migrate(pool, schema);
-  await migrate(pool, schema); // Running it twice must work.
-  server = createApp({ pool, appUrl: 'http://127.0.0.1', uploads: mkdtempSync(join(tmpdir(), 'mn-')), web: '/nonexistent', storefronts: ['https://boutique.example'], mail: async (to, subject, text) => { mails.push({ to, subject, text }); return true; } });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  const port = (server.address() as AddressInfo).port;
-  server.close(); await new Promise((r) => setTimeout(r, 50));
-  base = `http://127.0.0.1:${port}`;
-  server = createApp({ pool, appUrl: base, uploads: mkdtempSync(join(tmpdir(), 'mn-')), web: '/nonexistent', storefronts: ['https://boutique.example'], mail: async (to, subject, text) => { mails.push({ to, subject, text }); return true; } });
-  await new Promise<void>((r) => server.listen(port, '127.0.0.1', r));
   const password_hash = await hashPassword('motdepasse-equipe');
   await admins((db) => db.insert('users', { email: 'equipe@test.ma', name: 'Équipe', role: 'admin', password_hash, created_at: new Date().toISOString() }));
 });
-after(async () => { server.closeAllConnections(); server.close(); await pool.end(); });
+after(() => host.stop());
 
 let aId = '', bId = '', aService = '';
 test('signup, wrong input, duplicate address, sign-in', async () => {
@@ -106,27 +85,21 @@ test('one provider can never read or change what belongs to another', async () =
   for (const [m, p, body] of [['PATCH', `/services/${aService}`, service('Piraté')], ['DELETE', `/services/${aService}`], ['POST', `/services/${aService}/duplicate`], ['POST', `/services/${aService}/active`, { active: false }]] as const) assert.equal((await b.send(m, p, body)).status, 404, `${m} ${p}`);
   const { item } = await b.ok('POST', '/packages', { name: 'Pack B', price: 1000, service_ids: [aService], extras: ['Installation'] });
   assert.deepEqual(item.service_ids, [], 'a service of another provider cannot enter a package');
-  const w = new Work(pool, false), db = w.repo({ provider: bId });
-  assert.equal(await db.find('services', { id: aService }), null);
-  assert.equal((await db.list('providers')).length, 1);
-  assert.equal((await db.list('users')).length, 1);
-  assert.equal((await db.list('sessions')).length, 1);
-  assert.equal(await db.update('providers', aId, { name: 'Piraté' }), null);
-  await w.end(true);
-  // The database itself refuses, even when the application filter is missing.
-  const c = await pool.connect();
-  await c.query('begin'); await c.query("select set_config('app.scope','provider',true), set_config('app.provider',$1,true)", [bId]);
-  assert.equal((await c.query('select * from services where provider_id = $1', [aId])).rowCount, 0);
-  await assert.rejects(c.query("insert into albums (id, provider_id, name, position) values ('x', $1, 'x', 0)", [aId]), /row-level security/);
-  await c.query('rollback');
-  assert.equal((await c.query('select * from providers')).rowCount, 0, 'without a scope nothing is visible');
-  c.release();
+  await host.as({ provider: bId }, async (db) => {
+    assert.equal(await db.find('services', { id: aService }), null);
+    assert.equal((await db.list('providers')).length, 1);
+    assert.equal((await db.list('users')).length, 1);
+    assert.equal((await db.list('sessions')).length, 1);
+    assert.equal(await db.update('providers', aId, { name: 'Piraté' }), null);
+    assert.equal((await db.insert('albums', { provider_id: aId, name: 'Ailleurs', position: 9 })).provider_id, bId, 'a new row always belongs to the account');
+  });
+  await host.isolation(aId, bId);
 });
 
 test('uploads: type read from the content, private documents, no reuse of another file', async () => {
   const up = await a.send('POST', '/uploads?use=media', png);
   assert.equal(up.status, 200); assert.equal(up.data.kind, 'image');
-  assert.equal((await fetch(base + up.data.ref)).headers.get('content-type'), 'image/png');
+  assert.equal(await host.typeOfPublic(up.data.ref), 'image/png');
   assert.equal((await a.send('POST', '/uploads?use=media', Uint8Array.from(Buffer.from('<html><script>alert(1)</script></html>')))).status, 422);
   assert.equal((await guest.send('POST', '/uploads', png)).status, 401);
   assert.equal((await b.send('POST', '/media', { url: up.data.ref, kind: 'image' })).data.code, 'file');
@@ -187,8 +160,8 @@ test('list for the store: live providers only, Premium first, nothing private', 
 });
 
 test('first team account from the settings: long password, never replaced', async () => {
-  assert.match(await firstAdmin(pool, 'chef@test.ma', 'court'), /12 caractères/);
-  assert.equal(await firstAdmin(pool, 'chef@test.ma', 'un-mot-de-passe-long'), 'Compte équipe déjà en place.');
+  assert.match(await host.firstTeam('chef@test.ma', 'court'), /12 caractères/);
+  assert.equal(await host.firstTeam('chef@test.ma', 'un-mot-de-passe-long'), 'Compte équipe déjà en place.');
 });
 
 test('quote request from the public page to acceptance', async () => {

@@ -4,7 +4,7 @@ import { DAYS, EVENTS, type Inquiry, type Media, type Message, type Pack, type P
 import { dayOf, socialLink, waLink } from '../../../core/util.ts';
 import { api, DEMO_MODE, src, useLoad } from '../api';
 import { ago, date, mad, t } from '../i18n';
-import { Area, ask, ASK, Badge, Btn, Input, Logo, Modal, Money, Note, Pick, say, Status, useAct, Wait } from '../ui';
+import { Area, ask, ASK, Badge, Btn, Film, Input, Logo, Modal, Money, Note, Pick, say, Status, useAct, Wait } from '../ui';
 import { OfferCard, OfferDetail } from './offers';
 import { options } from './profile';
 import { cityOptions } from './requests';
@@ -32,14 +32,14 @@ export function PublicPage({ slug, preview }: { slug?: string; preview?: boolean
         <section><h2>{t('Présentation')}</h2><p className="pre">{p.description || t('Ce prestataire n’a pas encore écrit sa présentation.')}</p>{p.categories.length > 0 && <div className="row" style={{ marginTop: 14 }}>{p.categories.map((c) => <Badge key={c} tone="rose">{t(c)}</Badge>)}</div>}</section>
         {services.length > 0 && <section><h2>{t('Services et produits')}</h2><div className="grid">{services.map((s) => <OfferCard key={s.id} item={s} services={services} open={() => show(s)} />)}</div></section>}
         {packages.length > 0 && <section><h2>{t('Packs et offres')}</h2><div className="grid">{packages.map((s) => <OfferCard key={s.id} item={s} services={services} open={() => show(s)} />)}</div></section>}
-        {media.length > 0 && <section><h2>{t('Réalisations')}</h2><div className="shots">{media.map((m) => <button key={m.id} type="button" className="pic" style={{ aspectRatio: '4 / 3' }} aria-label={t('Agrandir')} onClick={() => setPhoto(m)}>{m.kind === 'video' ? <video src={src(m.url)} preload="metadata" muted /> : <img src={src(m.url)} alt="" loading="lazy" />}</button>)}</div></section>}
+        {media.length > 0 && <section><h2>{t('Réalisations')}</h2><div className="shots">{media.map((m) => <button key={m.id} type="button" className="pic" style={{ aspectRatio: '4 / 3' }} aria-label={t('Agrandir')} onClick={() => setPhoto(m)}>{m.kind === 'video' ? <Film url={m.url} /> : <img src={src(m.url)} alt="" loading="lazy" />}</button>)}</div></section>}
       </div><div>
         <section className="card stack"><h3>{t('Contact')}</h3>{p.address && <p className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}><MapPin size={18} />{p.address}, {t(p.city)}</p>}{p.phone && <a className="btn" href={`tel:${p.phone}`} onClick={fake}><Phone size={18} /><span className="ltr">{p.phone}</span></a>}{p.whatsapp && <a className="btn" href={waLink(p.whatsapp, t('Bonjour, je vous ai trouvé sur MOUNASABATI.'))} target="_blank" rel="noopener" onClick={fake}><MessageCircle size={18} />WhatsApp</a>}<div className="row">{socials.filter((x) => x[2]).map(([I, l, href]) => <a key={l} className="btn sm" href={href} target="_blank" rel="noopener nofollow" onClick={fake}><I size={16} />{l}</a>)}</div></section>
         <section className="card"><header><h3>{t('Horaires')}</h3><Clock3 size={18} /></header><dl style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '7px 14px', fontSize: 14 }}>{p.hours.map((h, i) => <div key={i} style={{ display: 'contents' }}><dt>{t(DAYS[i])}</dt><dd className={h.open ? 'num ltr' : 'muted'}>{h.open ? `${h.from} – ${h.to}` : t('Fermé')}</dd></div>)}</dl></section>
       </div></div>
     </div>
     {item && <Modal look="wide" title={'title' in item ? item.title : item.name} onClose={() => setItem(null)} footer={<Btn look="main" icon={Send} onClick={() => { setForm('title' in item ? item.id : ''); setItem(null); }}>{t('Demander un devis')}</Btn>}><OfferDetail item={item} services={services} /></Modal>}
-    {photo && <Modal look="full" title={p.name} onClose={() => setPhoto(null)}><div className="view-photo">{photo.kind === 'video' ? <video src={src(photo.url)} controls /> : <img src={src(photo.url)} alt="" />}</div></Modal>}
+    {photo && <Modal look="full" title={p.name} onClose={() => setPhoto(null)}><div className="view-photo">{photo.kind === 'video' ? <Film url={photo.url} controls /> : <img src={src(photo.url)} alt="" />}</div></Modal>}
     {form !== null && <AskForm page={data} preview={preview} service={form} onClose={() => setForm(null)} />}
   </div>;
 }

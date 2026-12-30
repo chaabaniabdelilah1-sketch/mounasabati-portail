@@ -27,7 +27,10 @@
   "include": [
     "core",
     "server",
+    "shopify",
     "web",
-    "test"
+    "test",
+    "server.ts",
+    "vite.config.ts"
   ]
 }

@@ -184,21 +184,26 @@ on('public', 'POST /public/providers/:slug/inquiries', async (c) => {
   const p = await publicProvider(c);
   const service = b.service_id ? await c.db.find('services', { id: b.service_id, provider_id: p.id, status: 'published' }) : null;
   const client = (await c.db.find('clients', { provider_id: p.id, email: b.customer_email })) ?? (await c.db.insert('clients', { provider_id: p.id, name: b.customer_name, email: b.customer_email, phone: b.customer_phone, city: b.event_city, created_at: c.stamp }));
-  const inquiry = await c.db.insert('inquiries', { ...b, provider_id: p.id, client_id: client.id, token: c.ctx.token(), service_id: service?.id ?? null, service_title: service?.title ?? '', status: 'new', created_at: c.stamp, updated_at: c.stamp });
+  const inquiry = await c.db.insert('inquiries', { ...b, provider_id: p.id, client_id: client.id, token: `${c.ctx.token()}~${p.id}`, service_id: service?.id ?? null, service_title: service?.title ?? '', status: 'new', created_at: c.stamp, updated_at: c.stamp });
   await notify(c, p.id, 'inquiry', { name: b.customer_name, event: b.event_type }, `demandes:${inquiry.id}`);
   await c.db.insert('activity', { provider_id: p.id, kind: 'inquiry', params: { name: b.customer_name }, created_at: c.stamp });
   await alertProvider(c, p, 'email_inquiry', 'MOUNASABATI : nouvelle demande de devis', `${b.customer_name} vous demande un devis (${b.event_type}).\n\n${b.message}\n\nRépondre : ${c.ctx.appUrl}/#demandes`);
   return { token: inquiry.token };
 });
+/** The client's private link ends with the provider's id, so that only this provider's requests are searched. */
+async function byToken(c: Call) {
+  const owner = /^[\w-]+~([\w-]{1,64})$/.exec(c.p.token)?.[1];
+  return or404(owner ? await c.db.find('inquiries', { provider_id: owner, token: c.p.token }) : null);
+}
 on('public', 'GET /public/inquiries/:token', async (c) => {
-  const i = or404(await c.db.find('inquiries', { token: c.p.token }));
+  const i = await byToken(c);
   const p = or404(await c.db.find('providers', { id: i.provider_id }));
-  const messages = await c.db.list('messages', { inquiry_id: i.id }, { order: 'created_at' });
+  const messages = await c.db.list('messages', { provider_id: p.id, inquiry_id: i.id }, { order: 'created_at' });
   return { store: c.ctx.storeUrl, provider: { name: p.name, logo_url: p.logo_url, slug: p.slug }, inquiry: { customer_name: i.customer_name, event_type: i.event_type, event_date: i.event_date, event_city: i.event_city, service_title: i.service_title, message: i.message, status: i.status, quote_amount: i.quote_amount, quote_text: i.quote_text, quote_until: i.quote_until, created_at: i.created_at }, messages: messages.map((m) => ({ id: m.id, sender: m.sender, kind: m.kind, body: m.body, created_at: m.created_at })) };
 });
 on('public', 'POST /public/inquiries/:token/reply', async (c) => {
   const b = parse(z.object({ body: text(3000).default(''), decision: z.enum(['accept', 'decline']).nullable().default(null) }).refine((v) => v.decision || v.body, { path: ['body'], message: REQUIRED }), c.body);
-  const i = or404(await c.db.find('inquiries', { token: c.p.token }));
+  const i = await byToken(c);
   const p = or404(await c.db.find('providers', { id: i.provider_id }));
   if (b.decision) {
     if (i.status !== 'quote_sent') throw new ApiError(409, 'state', 'Ce devis n’attend plus de réponse.');

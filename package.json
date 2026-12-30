@@ -3,24 +3,25 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Espace prestataire MOUNASABATI : API, base de données et interface",
+  "description": "Espace prestataire MOUNASABATI : interface, API et hébergement sur Shopify",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "dev": "tsx watch server/index.ts",
-    "dev:web": "vite --config web/vite.config.ts",
-    "build": "npm run build:web && npm run build:server",
-    "build:web": "vite build --config web/vite.config.ts",
-    "build:server": "esbuild server=server/index.ts admin=server/create-admin.ts --bundle --platform=node --format=esm --packages=external --outdir=dist",
-    "build:demo": "vite build --config web/vite.config.ts --mode demo",
-    "start": "node dist/server.js",
-    "admin": "node dist/admin.js",
-    "demo-data": "tsx server/seed-demo.ts",
+    "build": "vite build && vite build --ssr",
+    "deploy": "shopify hydrogen deploy --assets-dir dist/client --worker-dir dist/server",
+    "build:demo": "vite build --mode demo",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts",
+    "node:dev": "tsx watch server/index.ts",
+    "node:web": "vite",
+    "node:build": "vite build && esbuild server=server/index.ts admin=server/create-admin.ts --bundle --platform=node --format=esm --packages=external --outdir=dist/node",
+    "node:start": "node dist/node/server.js",
+    "node:admin": "node dist/node/admin.js",
+    "node:demo-data": "tsx server/seed-demo.ts"
   },
   "dependencies": {
+    "@noble/hashes": "^2.5.1",
     "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
@@ -28,6 +29,9 @@
   "devDependencies": {
     "@fontsource-variable/montserrat": "^6.0.1",
     "@fontsource-variable/playfair-display": "^6.0.1",
+    "@shopify/cli": "^5.2.9",
+    "@shopify/hydrogen": "^2026.10.5",
+    "@shopify/mini-oxygen": "^4.5.0",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
@@ -41,5 +45,12 @@
     "tsx": "^4.23.18",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
+  },
+  "overrides": {
+    "miniflare": {
+      "undici": "^7.30.5",
+      "ws": "^8.23.4",
+      "sharp": ">=0.35.5"
+    }
   }
 }

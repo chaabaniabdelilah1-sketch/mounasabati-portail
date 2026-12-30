@@ -1,8 +1,8 @@
-// Puts the fictional demo accounts in a test database. Usage: DEMO_PASSWORD=… npm run demo-data. Never run it on the live site.
+// Puts the fictional demo accounts in a test database. Usage: DEMO_PASSWORD=… npm run node:demo-data. Never run it on the live site.
 import { existsSync } from 'node:fs';
 import { demoData, DEMO } from '../core/demo.ts';
 import type { Table } from '../core/schema.ts';
-import { hashPassword } from './app.ts';
+import { hashPassword } from './passwords.ts';
 import { migrate, openPool, Work } from './db.ts';
 
 if (existsSync('.env')) process.loadEnvFile('.env');

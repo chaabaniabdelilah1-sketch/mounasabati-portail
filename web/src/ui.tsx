@@ -27,6 +27,12 @@ export const useView = () => useSyncExternalStore((f) => { listeners.add(f); ret
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { look?: string; icon?: LucideIcon; busy?: boolean };
 export const Btn = ({ look = '', icon: I, busy, children, className = '', ...p }: BtnProps) => <button type="button" {...p} disabled={p.disabled || busy} className={`btn ${look} ${className}`}>{busy ? <LoaderCircle size={18} className="spin" /> : I && <I size={18} />}{children}</button>;
 export const IconBtn = ({ icon: I, label, className = '', ...p }: { icon: LucideIcon; label: string } & ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" title={label} aria-label={label} {...p} className={`icon ${className}`}><I size={19} />{p.children}</button>;
+/** A video is playable a minute or two after it was sent: until then this says so, and tries again by itself. */
+export function Film({ url, controls = false }: { url: string; controls?: boolean }) {
+  const [turn, setTurn] = useState(0), [waiting, setWaiting] = useState(false);
+  useEffect(() => { if (!waiting) return; const id = setTimeout(() => { setWaiting(false); setTurn((n) => n + 1); }, 15_000); return () => clearTimeout(id); }, [waiting]);
+  return waiting && turn < 20 ? <span className="film-wait">{t('Vidéo en préparation…')}</span> : <video key={turn} src={src(url)} controls={controls} muted={!controls} preload="metadata" onError={() => setWaiting(true)} />;
+}
 export const Badge = ({ tone = '', icon: I, children }: { tone?: string; icon?: LucideIcon; children: ReactNode }) => <span className={`badge ${tone}`}>{I && <I size={14} />}{children}</span>;
 export const Empty = ({ icon: I, title, text, children }: { icon: LucideIcon; title: string; text: string; children?: ReactNode }) => <div className="empty"><span className="arch"><I size={30} /></span><h3>{title}</h3><p>{text}</p>{children}</div>;
 export const Note = ({ tone = '', icon: I = Info, children }: { tone?: string; icon?: LucideIcon; children: ReactNode }) => <div className={`note ${tone}`}><I size={18} /><div className="grow">{children}</div></div>;
