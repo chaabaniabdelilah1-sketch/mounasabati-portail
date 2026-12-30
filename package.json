@@ -1,0 +1,45 @@
+{
+  "name": "mounasabati-portail",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Espace prestataire MOUNASABATI : API, base de données et interface",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch server/index.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "npm run build:web && npm run build:server",
+    "build:web": "vite build --config web/vite.config.ts",
+    "build:server": "esbuild server=server/index.ts admin=server/create-admin.ts --bundle --platform=node --format=esm --packages=external --outdir=dist",
+    "build:demo": "vite build --config web/vite.config.ts --mode demo",
+    "start": "node dist/server.js",
+    "admin": "node dist/admin.js",
+    "demo-data": "tsx server/seed-demo.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "nodemailer": "^11.4.1",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource-variable/montserrat": "^6.0.1",
+    "@fontsource-variable/playfair-display": "^6.0.1",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
