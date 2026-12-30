@@ -4,7 +4,7 @@ services:
     name: mounasabati-espace
     runtime: node
     region: frankfurt
-    plan: starter
+    plan: 0.5c-512mb
     buildCommand: npm ci --include=dev && npm run build
     startCommand: node dist/server.js
     healthCheckPath: /sante
@@ -34,6 +34,7 @@ services:
 databases:
   - name: mounasabati-base
     region: frankfurt
-    plan: basic-256mb
+    plan: 0.1c-256mb
+    diskSizeGB: 1
     postgresMajorVersion: "16"
     ipAllowList: []
